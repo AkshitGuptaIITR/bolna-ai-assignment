@@ -195,6 +195,13 @@ async def test_malformed_payload_is_rejected_and_not_stored(
 
     response = await client.post(URL, json=bad)
     assert response.status_code == 422
+    assert response.json() == {
+        "error": {
+            "code": "validation_error",
+            "message": "Request validation failed.",
+            "details": [{"field": "timestamp", "message": "Field required"}],
+        }
+    }
     assert await stored_events(engine, call_id) == 0
 
 
@@ -204,6 +211,13 @@ async def test_database_failure_returns_503() -> None:
     async with app_client(settings) as client:
         response = await client.post(URL, json=payload(new_id("call"), "initiated", 0))
     assert response.status_code == 503
+    assert response.json() == {
+        "error": {
+            "code": "database_unavailable",
+            "message": "Database unavailable; retry later.",
+            "details": [],
+        }
+    }
 
 
 async def test_nul_character_is_rejected_with_422(client: AsyncClient, engine: AsyncEngine) -> None:
@@ -214,4 +228,13 @@ async def test_nul_character_is_rejected_with_422(client: AsyncClient, engine: A
 
     response = await client.post(URL, json=body)
     assert response.status_code == 422
+    assert response.json() == {
+        "error": {
+            "code": "validation_error",
+            "message": "Request validation failed.",
+            "details": [
+                {"field": "metadata", "message": "metadata must not contain NUL (\\u0000)"}
+            ],
+        }
+    }
     assert await stored_events(engine, call_id) == 0

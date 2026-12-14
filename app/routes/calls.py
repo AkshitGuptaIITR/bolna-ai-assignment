@@ -8,13 +8,18 @@ from app.config import SettingsDep
 from app.db import EngineDep
 from app.domain import CallSnapshot, is_settled, timeline
 from app.repository import read_call
-from app.schemas import NO_NUL, CallEventsResponse, CallStateResponse, EventResponse
+from app.schemas import NO_NUL, CallEventsResponse, CallStateResponse, ErrorResponse, EventResponse
 
-router = APIRouter(tags=["calls"])
+router = APIRouter(
+    tags=["calls"],
+    responses={503: {"model": ErrorResponse, "description": "Database unavailable"}},
+)
 
 # Same limits as the webhook's call_id. Postgres can't take NUL in a query either.
 CallId = Annotated[str, Path(min_length=1, max_length=255, pattern=NO_NUL)]
-NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No event names this call"}}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {
+    404: {"description": "No event names this call", "model": ErrorResponse}
+}
 
 
 async def snapshot_or_404(engine: AsyncEngine, call_id: str) -> CallSnapshot:

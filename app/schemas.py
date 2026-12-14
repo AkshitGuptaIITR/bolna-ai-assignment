@@ -93,3 +93,24 @@ class EventResponse(BaseModel):
 class CallEventsResponse(BaseModel):
     call_id: str
     events: list[EventResponse]  # in the order they happened
+
+
+class ErrorDetail(BaseModel):
+    """One field-level validation issue."""
+
+    field: str
+    message: str
+
+
+class ErrorBody(BaseModel):
+    """Consistent machine- and human-readable error payload."""
+
+    code: str
+    message: str
+    details: list[ErrorDetail] = Field(default_factory=list)
+
+
+class ErrorResponse(BaseModel):
+    """Top-level envelope returned for all API error responses."""
+
+    error: ErrorBody

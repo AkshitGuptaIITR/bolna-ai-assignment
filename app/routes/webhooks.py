@@ -4,11 +4,14 @@ from fastapi import APIRouter
 
 from app.db import EngineDep
 from app.repository import ingest_event
-from app.schemas import IngestResponse, WebhookEvent
+from app.schemas import ErrorResponse, IngestResponse, WebhookEvent
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(tags=["webhooks"])
+router = APIRouter(
+    tags=["webhooks"],
+    responses={503: {"model": ErrorResponse, "description": "Database unavailable"}},
+)
 
 
 @router.post("/webhooks/call-events", response_model=IngestResponse)

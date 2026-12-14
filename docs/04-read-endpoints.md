@@ -129,13 +129,13 @@ README.md                            + API section
 **Steps:**
 1. Write the tests first. In `tests/unit/test_schemas.py`, add these 7 cases at the end of `test_invalid_payloads_are_rejected`'s parameter list:
    ```python
-   (pytest.param({**VALID, "status": "   "}, id="blank_status"),)
-   (pytest.param({**VALID, "event_id": "evt\x00abc"}, id="nul_in_event_id"),)
-   (pytest.param({**VALID, "call_id": "call\x00xyz"}, id="nul_in_call_id"),)
-   (pytest.param({**VALID, "status": "ring\x00ing"}, id="nul_in_status"),)
-   (pytest.param({**VALID, "metadata": {"note": "a\x00b"}}, id="nul_in_metadata_value"),)
-   (pytest.param({**VALID, "metadata": {"sip": {"x\x00": 1}}}, id="nul_in_nested_key"),)
-   (pytest.param({**VALID, "metadata": {"tags": ["ok", "b\x00d"]}}, id="nul_in_metadata_list"),)
+   pytest.param({**VALID, "status": "   "}, id="blank_status"),
+   pytest.param({**VALID, "event_id": "evt\x00abc"}, id="nul_in_event_id"),
+   pytest.param({**VALID, "call_id": "call\x00xyz"}, id="nul_in_call_id"),
+   pytest.param({**VALID, "status": "ring\x00ing"}, id="nul_in_status"),
+   pytest.param({**VALID, "metadata": {"note": "a\x00b"}}, id="nul_in_metadata_value"),
+   pytest.param({**VALID, "metadata": {"sip": {"x\x00": 1}}}, id="nul_in_nested_key"),
+   pytest.param({**VALID, "metadata": {"tags": ["ok", "b\x00d"]}}, id="nul_in_metadata_list"),
    ```
 2. Add two tests to the same file, after `test_unrecognized_status_is_accepted`:
 
@@ -146,7 +146,9 @@ README.md                            + API section
 
 3. Append this test to `tests/integration/test_webhooks.py`:
    ```python
-   async def test_nul_character_is_rejected_with_422(client: AsyncClient, engine: AsyncEngine) -> None:
+   async def test_nul_character_is_rejected_with_422(
+       client: AsyncClient, engine: AsyncEngine
+   ) -> None:
        """Postgres can't store NUL, so it must fail validation (422), not the insert (503)."""
        call_id = new_id("call")
        body = payload(call_id, "ringing", 3)
@@ -183,7 +185,6 @@ README.md                            + API section
        if not value.strip():
            raise ValueError("status must not be blank")
        return value
-
 
    @field_validator("metadata")
    @classmethod

@@ -35,8 +35,11 @@ async def test_unknown_call_returns_404(client: AsyncClient) -> None:
     call_id = new_id("call")
     state_resp = await client.get(f"/calls/{call_id}")
     events_resp = await client.get(f"/calls/{call_id}/events")
+    expected = {"error": {"code": "not_found", "message": "Call not found", "details": []}}
     assert state_resp.status_code == 404
+    assert state_resp.json() == expected
     assert events_resp.status_code == 404
+    assert events_resp.json() == expected
 
 
 async def test_out_of_order_call_reports_its_full_timeline(client: AsyncClient) -> None:
@@ -153,7 +156,11 @@ async def test_nul_in_call_id_is_rejected(client: AsyncClient) -> None:
     state_resp = await client.get("/calls/call%00x")
     events_resp = await client.get("/calls/call%00x/events")
     assert state_resp.status_code == 422
+    assert state_resp.json()["error"]["code"] == "validation_error"
+    assert state_resp.json()["error"]["details"][0]["field"] == "call_id"
     assert events_resp.status_code == 422
+    assert events_resp.json()["error"]["code"] == "validation_error"
+    assert events_resp.json()["error"]["details"][0]["field"] == "call_id"
 
 
 async def test_database_failure_returns_503() -> None:
@@ -162,3 +169,10 @@ async def test_database_failure_returns_503() -> None:
     async with app_client(settings) as client:
         response = await client.get("/calls/call_x")
     assert response.status_code == 503
+    assert response.json() == {
+        "error": {
+            "code": "database_unavailable",
+            "message": "Database unavailable; retry later.",
+            "details": [],
+        }
+    }
