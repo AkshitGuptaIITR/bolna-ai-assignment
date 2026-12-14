@@ -14,12 +14,15 @@ The goal is an exceptional submission: go deep on correctness and clarity rather
 
 ```bash
 docker compose up --build          # API + Postgres; applies migrations on startup
+docker compose up -d db            # Postgres only, for day-to-day development
+uv run uvicorn app.main:app --reload  # API on the host, against that Postgres
 uv sync                            # install dependencies
 uv run pytest                      # all tests (Docker must be running)
 uv run pytest tests/unit           # fast, no DB
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy app
+uv run pre-commit run --all-files  # ruff + mypy, same as the git hook
 uv run alembic revision -m "msg"   # new migration
 uv run python scripts/simulate.py  # sends shuffled + duplicated events to a running API
 ```
@@ -32,6 +35,7 @@ The dev machine runs Windows, and reviewers probably use macOS or Linux. Everyth
 app/
   main.py            app factory, lifespan (engine), router wiring
   config.py          settings from env (pydantic-settings)
+  db.py              engine creation + FastAPI dependency
   domain.py          CallStatus, STATUS_RANK, ordering rules: pure, no I/O
   schemas.py         Pydantic request/response models
   repository.py      ALL SQL lives here
@@ -40,8 +44,12 @@ migrations/          Alembic
 tests/unit/          domain logic, no DB
 tests/integration/   API + real Postgres
 scripts/             simulate.py, load tests
+docs/README.md       design-doc index + rules for implementing agents
+docs/NN-*.md         design docs, implemented phase by phase
 docs/adr/            one short ADR per significant decision
 ```
+
+Implementation is driven by the design docs in `docs/`. Claude writes them; implementing agents build one phase at a time, following the rules in `docs/README.md`.
 
 ## API
 
@@ -106,4 +114,5 @@ Finish each tier before starting the next:
 
 - The commit history is a deliverable. Make small commits with one logical change each, using Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`).
 - Never squash, rewrite pushed history, or commit secrets.
+- Implementing agents don't commit. At the end of each design-doc phase, they stop and report. The user reviews the work and commits it with the message the phase gives.
 - When behaviour changes, update the README's decisions and known-gaps sections in the same commit.
