@@ -1,6 +1,6 @@
 # 01 · Boilerplate: FastAPI + PostgreSQL + Docker
 
-**Status:** Ready · **Depends on:** nothing · **Agents:** read the rules in [README.md](README.md) before you start.
+**Status:** Done · **Depends on:** nothing · **Agents:** read the rules in [README.md](README.md) before you start.
 
 ## Summary
 

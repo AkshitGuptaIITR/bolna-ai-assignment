@@ -4,7 +4,7 @@ Design docs drive the implementation. Claude, as lead, writes each doc and recor
 
 | # | Doc | Status |
 |---|---|---|
-| 01 | [Boilerplate: FastAPI + PostgreSQL + Docker](01-boilerplate.md) | Ready |
+| 01 | [Boilerplate: FastAPI + PostgreSQL + Docker](01-boilerplate.md) | Done |
 
 A doc's status is one of: Draft, Ready, In progress, Done. Decision records (ADRs) will live in `docs/adr/`.
 
