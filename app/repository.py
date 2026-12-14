@@ -7,7 +7,16 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.domain import CallEvent, IngestOutcome, lower_ranked, same_ranked
+from app.domain import (
+    CallEvent,
+    CallSnapshot,
+    CallStatus,
+    IngestOutcome,
+    StoredEvent,
+    history_order,
+    lower_ranked,
+    same_ranked,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -92,3 +101,42 @@ async def ingest_event(engine: AsyncEngine, event: CallEvent) -> IngestOutcome:
         }
         changed = (await conn.execute(UPSERT_CALL, upsert_params)).first()
     return IngestOutcome.APPLIED if changed else IngestOutcome.STALE
+
+
+# One statement, so the status and the history come from the same snapshot: a reader never
+# sees an event without the state change it caused, or the reverse.
+# now() is the database's clock, the same clock that set received_at.
+READ_CALL = text(
+    """
+    SELECT e.event_id, e.status, e.occurred_at, e.received_at, e.metadata,
+           c.status AS call_status,
+           now() AS read_at
+    FROM call_events e
+    LEFT JOIN calls c ON c.call_id = e.call_id
+    WHERE e.call_id = :call_id
+    """
+)
+
+
+async def read_call(engine: AsyncEngine, call_id: str) -> CallSnapshot | None:
+    """The call's current status and full history, or None if no event names this call."""
+    async with engine.connect() as conn:
+        rows = (await conn.execute(READ_CALL, {"call_id": call_id})).all()
+    if not rows:
+        return None
+    events = [
+        StoredEvent(
+            event_id=row.event_id,
+            status=row.status,
+            occurred_at=row.occurred_at,
+            received_at=row.received_at,
+            metadata=row.metadata,
+        )
+        for row in rows
+    ]
+    call_status = rows[0].call_status  # the same on every row; NULL if no calls row yet
+    return CallSnapshot(
+        status=CallStatus(call_status) if call_status is not None else None,
+        events=history_order(events),
+        read_at=rows[0].read_at,
+    )
