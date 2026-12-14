@@ -1,0 +1,51 @@
+# Committed on purpose, do not ignore: uv.lock, .python-version, .env.example, CLAUDE.md
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# --- Virtual environments (uv creates .venv) ---
+.venv/
+venv/
+
+# --- Secrets and local config ---
+.env
+.env.*
+!.env.example
+
+# --- Tool caches and reports ---
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# --- Docker: personal overrides (compose loads this file automatically) ---
+compose.override.yaml
+
+# --- Claude Code: personal settings (shared .claude/settings.json is committed) ---
+.claude/settings.local.json
+
+# --- Editors and IDEs ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs ---
+*.log
