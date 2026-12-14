@@ -1,6 +1,6 @@
 # 03 · Webhook ingestion
 
-**Status:** Ready · **Depends on:** [02](02-data-model.md) · **Agents:** read the rules in [README.md](README.md) before you start.
+**Status:** Done · **Depends on:** [02](02-data-model.md) · **Agents:** read the rules in [README.md](README.md) before you start.
 
 ## Summary
 
@@ -66,6 +66,7 @@ POST /webhooks/call-events
 | `timestamp` → `occurred_at` | Renamed in one place, `WebhookEvent.to_call_event()` | The API keeps the provider's field name; the rest of the code uses the clearer name from doc 02 |
 | Layers | HTTP route → `CallEvent` (a plain dataclass) → repository (SQL) | The repository never imports API models, and each layer can be tested on its own |
 | Comparing statuses | Python passes `lower_ranked()` and `same_ranked()` of the mapped status; Postgres compares under the row lock | Ranks live only in `domain.py` (CLAUDE.md, invariant 2) |
+| Final tie-break | `event_id`s are compared with `COLLATE "C"`, byte by byte | The database's default sort order depends on its locale. Alpine's `en_US` sorts by byte, but glibc's `en_US` (Debian images, most managed Postgres) puts `'B'` after `'a'`. With `"C"`, the winner is the same on every database and matches Python's string order, which later tests use to predict the winner |
 | Duplicate with a different payload | Still a `duplicate`, and the first copy wins. Log a warning. Compare in SQL | It's a provider bug and should be visible, not silent. jsonb equality ignores key order |
 | Database failure | An exception handler turns `SQLAlchemyError` and `OSError` into 503 | The provider retries, and retries are safe because of duplicate handling |
 | Logging | One INFO line per event with `event_id`, `call_id`, `status` and `outcome` as `extra` fields | Tier 3 adds a JSON formatter that prints these fields; no changes are needed here |
@@ -315,6 +316,8 @@ SAME_PAYLOAD = text(
 
 # Invariants 2 and 3: replace the current state only if the incoming event outranks it,
 # or ties with it and is later. Postgres decides while holding the row lock.
+# COLLATE "C" compares event_ids byte by byte, the same order as Python's str comparison,
+# whatever locale the database was created with.
 UPSERT_CALL = text(
     """
     INSERT INTO calls (call_id, status, status_occurred_at, status_event_id)
@@ -326,8 +329,8 @@ UPSERT_CALL = text(
         updated_at = now()
     WHERE calls.status = ANY(:lower_ranked)
        OR (calls.status = ANY(:same_ranked)
-           AND (EXCLUDED.status_occurred_at, EXCLUDED.status_event_id)
-             > (calls.status_occurred_at, calls.status_event_id))
+           AND (EXCLUDED.status_occurred_at, EXCLUDED.status_event_id COLLATE "C")
+             > (calls.status_occurred_at, calls.status_event_id COLLATE "C"))
     RETURNING call_id
     """
 )
@@ -530,6 +533,8 @@ async def test_concurrent_deliveries_converge(client: AsyncClient, engine: Async
 
 - **No signature verification.** Anyone who can reach the endpoint can post events. Real providers sign their webhooks with HMAC.
 - **The alias list is maintained by hand.** A provider status that isn't listed is recorded but doesn't move the call's state. After it's added to `STATUS_ALIASES`, events already received with that status need a replay, which isn't built yet.
+- **A resend with a new `event_id` isn't a duplicate.** If a provider sends the same status again under a new `event_id`, both events are stored and the history shows the status twice. The state is still correct, because the two tie on rank and the later one wins. By the brief, a duplicate is the same event delivered twice, and `event_id` is what identifies an event.
+- **A whitespace-only status is accepted.** `"   "` is 3 characters long, so it passes validation, maps to `None` and is stored with the outcome `recorded`. It should be rejected as malformed with a 422, for example with `str_strip_whitespace` or a pattern check on `WebhookEvent.status`. **Fixed in doc 04.**
 - **Downgrading migration 0003 fails** once the log holds statuses outside the five. That's deliberate.
 - **No request size limit.** Very large `metadata` is accepted.
 - **Processing is synchronous.** Under heavy bursts, a queue between receiving and processing would protect provider timeouts.
