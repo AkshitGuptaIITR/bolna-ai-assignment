@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from app.config import Settings
 from app.db import build_engine

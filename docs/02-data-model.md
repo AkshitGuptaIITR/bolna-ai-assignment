@@ -2,6 +2,8 @@
 
 **Status:** Done · **Depends on:** [01](01-boilerplate.md) · **Agents:** read the rules in [README.md](README.md) before you start.
 
+> **Updated by [03](03-webhook-ingestion.md):** migration 0003 changes `call_events.status` to plain text, so the log stores the provider's raw status. `calls.status` still uses the `call_status` domain and is always one of the five.
+
 ## Summary
 
 The service stores calls in two tables:

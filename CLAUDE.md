@@ -53,20 +53,20 @@ Implementation is driven by the design docs in `docs/`. Claude writes them; impl
 
 ## API
 
-- `POST /webhooks/call-status` ingests an event and returns `200 {"outcome": "applied" | "stale" | "duplicate"}`.
-- `GET /calls/{call_id}` returns the call's current state and when it reached each status.
+- `POST /webhooks/call-events` ingests an event and returns `200 {"outcome": "applied" | "stale" | "recorded" | "duplicate"}`.
+- `GET /calls/{call_id}` returns the call's current state and when it reached each status. A call known only through unrecognized statuses returns 200 with `status: null` and its history, not a 404. `settled` becomes true once the call is final and no event has arrived for `SETTLE_WINDOW_SECONDS` (an environment variable, default 120).
 - `GET /calls/{call_id}/events` returns the call's full event history.
 - `GET /health` reports whether the service is up.
 
 ## Core invariants (do not break)
 
 1. **Postgres rejects duplicates, not Python.** `call_events.event_id` is the primary key, and inserts use `ON CONFLICT DO NOTHING`. Never check before inserting, and never track seen events in memory.
-2. **The current state comes from the event with the highest `(status rank, occurred_at, event_id)`.** `occurred_at` is the provider's `timestamp`, never our arrival time. Ranks are initiated 1, ringing 2, in-progress 3, completed/failed 4 (final). They live only in `app/domain.py` and are **never stored in the database**. Never use arrival order, and never use timestamps alone. Any ordering of the same set of events must produce the same final state.
+2. **The current state comes from the event with the highest `(status rank, occurred_at, event_id)`.** `occurred_at` is the provider's `timestamp`, never our arrival time. Ranks are initiated 1, ringing 2, in-progress 3, completed/failed 4 (final). They live only in `app/domain.py` and are **never stored in the database**. `call_events.status` is the provider's raw status. `calls.status` is always one of the five, mapped by `to_lifecycle()` and `STATUS_ALIASES` in `app/domain.py`. Never use arrival order, and never use timestamps alone. Any ordering of the same set of events must produce the same final state.
 3. **Each event is processed in one transaction.** First insert the event into `call_events`. Then make a single conditional upsert into `calls` (`ON CONFLICT (call_id) DO UPDATE ... WHERE`). The incoming event replaces the current state if the current status is one it outranks, or one it ties with while being later. Python passes both status lists from `app/domain.py`, so Postgres makes the comparison under the row lock. Don't read the state into Python, change it and write it back, and don't add locks in application code.
-4. **Every non-duplicate event is stored, including stale ones.** `calls` is derived data and must be rebuildable from `call_events`.
+4. **Every non-duplicate event is stored, including stale ones and ones with unrecognized statuses.** An unrecognized status never changes a call's state. `calls` is derived data and must be rebuildable from `call_events`.
 5. **Response codes:**
-   - 200 for applied, stale and duplicate events, with the body saying which
-   - 422 for invalid payloads
+   - 200 for applied, stale, recorded and duplicate events, with the body saying which
+   - 422 for malformed payloads only. An unrecognized status is not malformed
    - 5xx when the database or other infrastructure fails, so the provider retries (safe because of rule 1)
 6. **Timestamps must include a timezone.** Store them as `TIMESTAMPTZ`, return them in UTC, and reject timestamps that have no timezone.
 

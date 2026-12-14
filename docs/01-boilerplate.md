@@ -93,7 +93,7 @@ alembic.ini  compose.yaml  Dockerfile  pyproject.toml  uv.lock  README.md
    ```
 6. Create the two files below. `.gitignore` already exists: don't recreate or edit it.
    - `.gitattributes`: the single line `* text=auto eol=lf`
-   - `.env.example`: the single line `DATABASE_URL=postgresql+asyncpg://app:app@localhost:5432/calls`
+   - `.env.example`: the single line `DATABASE_URL=postgresql+asyncpg://app:app@localhost:5433/calls`
 
 **Verify:**
 - `uv run python --version` prints `Python 3.13.x`.
@@ -112,7 +112,7 @@ alembic.ini  compose.yaml  Dockerfile  pyproject.toml  uv.lock  README.md
 
 **Steps:**
 1. `app/config.py`:
-   - `Settings(BaseSettings)` with one field, `database_url: str = "postgresql+asyncpg://app:app@localhost:5432/calls"`, and `model_config = SettingsConfigDict(env_file=".env", extra="ignore")`
+   - `Settings(BaseSettings)` with one field, `database_url: str = "postgresql+asyncpg://app:app@localhost:5433/calls"`, and `model_config = SettingsConfigDict(env_file=".env", extra="ignore")`
    - a `get_settings() -> Settings` function decorated with `@lru_cache`
 2. `app/db.py` and `app/main.py`: copy the snippets below.
 3. `app/schemas.py`: `HealthResponse(BaseModel)` with `status: Literal["ok", "degraded"]` and `database: Literal["ok", "unavailable"]`.
@@ -206,7 +206,7 @@ app = create_app()
          POSTGRES_PASSWORD: app
          POSTGRES_DB: calls
        ports:
-         - "5432:5432"
+         - "5433:5432"
        healthcheck:
          test: ["CMD-SHELL", "pg_isready -U app -d calls"]
          interval: 2s
@@ -299,7 +299,7 @@ app = create_app()
          POSTGRES_PASSWORD: app
          POSTGRES_DB: calls
        ports:
-         - "5432:5432"
+         - "5433:5432"
        healthcheck:
          test: ["CMD-SHELL", "pg_isready -U app -d calls"]
          interval: 2s
@@ -387,7 +387,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import AsyncClient
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from app.config import Settings
 from tests.helpers import app_client
@@ -482,6 +482,6 @@ async def client(database_url: str) -> AsyncIterator[AsyncClient]:
 ## Troubleshooting
 
 - **In Windows PowerShell, `curl` is an alias for a different command.** Use `curl.exe` instead.
-- **Port 5432 or 8000 is already in use.** Stop whatever is using it, often a locally installed Postgres. Don't change the compose ports without asking.
+- **Port 5433 or 8000 is already in use.** Stop whatever is using it, often a locally installed Postgres. Don't change the compose ports without asking.
 - **testcontainers can't reach Docker.** Check that Docker Desktop is running. If its cleanup container (Ryuk) fails to start, set `TESTCONTAINERS_RYUK_DISABLED=true` for that run.
 - **Alembic can't import `app`.** Run it from the repo root, and check that `alembic.ini` contains `prepend_sys_path = .`.
