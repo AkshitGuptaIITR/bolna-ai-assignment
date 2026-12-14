@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -6,6 +7,11 @@ from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
 from app.main import create_app
+
+
+def new_id(prefix: str) -> str:
+    """A unique ID, so tests that share one database never collide."""
+    return f"{prefix}_{uuid.uuid4().hex}"
 
 
 @asynccontextmanager
