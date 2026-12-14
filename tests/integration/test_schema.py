@@ -63,10 +63,22 @@ async def test_every_call_status_is_accepted(engine: AsyncEngine) -> None:
         await insert_event(engine, status=status.value)
 
 
-async def test_unknown_status_is_rejected(engine: AsyncEngine) -> None:
-    """An unknown status violates the call_status_known check constraint."""
+async def test_log_accepts_any_status(engine: AsyncEngine) -> None:
+    """call_events accepts provider statuses outside the five lifecycle statuses."""
+    await insert_event(engine, status="busy")
+
+
+async def test_calls_only_accept_lifecycle_statuses(engine: AsyncEngine) -> None:
+    """calls.status still rejects statuses outside the call_status domain."""
+    event = await insert_event(engine, status="busy")
     with pytest.raises(IntegrityError, match="call_status_known"):
-        await insert_event(engine, status="busy")
+        await insert_call(engine, event)
+
+
+async def test_status_longer_than_64_is_rejected(engine: AsyncEngine) -> None:
+    """A status exceeding 64 characters violates call_events_status_length."""
+    with pytest.raises(IntegrityError, match="call_events_status_length"):
+        await insert_event(engine, status="s" * 65)
 
 
 async def test_blank_event_id_is_rejected(engine: AsyncEngine) -> None:

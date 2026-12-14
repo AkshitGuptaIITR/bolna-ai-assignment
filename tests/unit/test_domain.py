@@ -4,6 +4,7 @@ from app.domain import (
     is_terminal,
     lower_ranked,
     same_ranked,
+    to_lifecycle,
 )
 
 
@@ -46,3 +47,27 @@ def test_final_statuses_tie_with_each_other() -> None:
         == [CallStatus.COMPLETED, CallStatus.FAILED]
     )
     assert same_ranked(CallStatus.RINGING) == [CallStatus.RINGING]
+
+
+def test_lifecycle_statuses_map_to_themselves() -> None:
+    """Every CallStatus value maps to itself regardless of case, underscores, or spaces."""
+    for status in CallStatus:
+        assert to_lifecycle(status.value) is status
+    assert to_lifecycle("Completed") is CallStatus.COMPLETED
+    assert to_lifecycle("IN_PROGRESS") is CallStatus.IN_PROGRESS
+    assert to_lifecycle("in progress") is CallStatus.IN_PROGRESS
+
+
+def test_provider_aliases_map_to_lifecycle_statuses() -> None:
+    """Known provider aliases normalize and map to their corresponding CallStatus."""
+    assert to_lifecycle("queued") is CallStatus.INITIATED
+    assert to_lifecycle("Queued") is CallStatus.INITIATED
+    assert to_lifecycle("answered") is CallStatus.IN_PROGRESS
+    for raw in ("busy", "no-answer", "No_Answer", "canceled", "cancelled"):
+        assert to_lifecycle(raw) is CallStatus.FAILED
+
+
+def test_unrecognized_status_maps_to_none() -> None:
+    """Unrecognized or blank statuses return None instead of raising."""
+    assert to_lifecycle("hold") is None
+    assert to_lifecycle("   ") is None
