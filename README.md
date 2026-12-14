@@ -3,14 +3,16 @@
 FastAPI service that tracks telephony call state from webhook events, backed by PostgreSQL 17, async SQLAlchemy Core, and Alembic migrations.
 
 ## Prerequisites
-- Docker
-- uv
+- Docker, to run the service
+- uv, only to develop and run the tests
 
 ## Run
+Ports 8000 (API) and 5433 (Postgres) must be free.
+
 ```bash
 docker compose up --build
 ```
-Then open http://localhost:8000/docs and http://localhost:8000/health.
+This starts Postgres, applies the migrations and starts the API. Then open http://localhost:8000/docs for the interactive API, or http://localhost:8000/health. Stop it with `docker compose down`, or with `docker compose down -v` to delete the data too.
 
 ## API
 
