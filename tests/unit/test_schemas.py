@@ -41,6 +41,19 @@ def test_unrecognized_status_is_accepted() -> None:
     assert event.status == "hold"
 
 
+def test_status_is_kept_exactly_as_sent() -> None:
+    """Surrounding spaces on non-blank statuses are preserved verbatim."""
+    event = WebhookEvent.model_validate({**VALID, "status": " busy "})
+    assert event.status == " busy "
+    assert event.to_call_event().lifecycle_status is CallStatus.FAILED
+
+
+def test_escaped_text_in_metadata_is_accepted() -> None:
+    """Literal backslash-escaped text in metadata is not a NUL character."""
+    event = WebhookEvent.model_validate({**VALID, "metadata": {"note": "\\u0000"}})
+    assert event.metadata == {"note": "\\u0000"}
+
+
 @pytest.mark.parametrize(
     "bad_payload",
     [
@@ -50,6 +63,13 @@ def test_unrecognized_status_is_accepted() -> None:
         pytest.param({**VALID, "status": ""}, id="empty_status"),
         pytest.param({**VALID, "timestamp": "2024-01-15T10:30:00"}, id="naive_timestamp"),
         pytest.param({**VALID, "metadata": [1, 2]}, id="non_dict_metadata"),
+        pytest.param({**VALID, "status": "   "}, id="blank_status"),
+        pytest.param({**VALID, "event_id": "evt\x00abc"}, id="nul_in_event_id"),
+        pytest.param({**VALID, "call_id": "call\x00xyz"}, id="nul_in_call_id"),
+        pytest.param({**VALID, "status": "ring\x00ing"}, id="nul_in_status"),
+        pytest.param({**VALID, "metadata": {"note": "a\x00b"}}, id="nul_in_metadata_value"),
+        pytest.param({**VALID, "metadata": {"sip": {"x\x00": 1}}}, id="nul_in_nested_key"),
+        pytest.param({**VALID, "metadata": {"tags": ["ok", "b\x00d"]}}, id="nul_in_metadata_list"),
     ],
 )
 def test_invalid_payloads_are_rejected(bad_payload: dict[str, Any]) -> None:

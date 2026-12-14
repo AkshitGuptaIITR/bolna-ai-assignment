@@ -204,3 +204,14 @@ async def test_database_failure_returns_503() -> None:
     async with app_client(settings) as client:
         response = await client.post(URL, json=payload(new_id("call"), "initiated", 0))
     assert response.status_code == 503
+
+
+async def test_nul_character_is_rejected_with_422(client: AsyncClient, engine: AsyncEngine) -> None:
+    """Postgres can't store NUL, so it must fail validation (422), not the insert (503)."""
+    call_id = new_id("call")
+    body = payload(call_id, "ringing", 3)
+    body["metadata"] = {"note": "a\u0000b"}
+
+    response = await client.post(URL, json=body)
+    assert response.status_code == 422
+    assert await stored_events(engine, call_id) == 0
